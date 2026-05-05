@@ -1,0 +1,145 @@
+% =============================================================================
+% example/main.tex
+%
+% Minimal working example for latex-git-stamp.
+%
+% HOW TO COMPILE
+%   Windows  : build-tex main
+%   Linux    : build-tex main.tex
+%
+% The build script handles -shell-escape and Git metadata injection.
+% Do NOT compile with a plain "pdflatex main.tex" — the dirty-tree
+% detection requires -shell-escape, and the footer requires the metadata
+% injected by the build script.
+% =============================================================================
+
+\documentclass[12pt, a4paper]{article}
+
+% -----------------------------------------------------------------------------
+% Core packages
+% -----------------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}       % change to [english] if preferred
+\usepackage{lmodern}
+\usepackage{geometry}
+\usepackage{lipsum}              % dummy text — remove in your own document
+\usepackage{hyperref}
+
+\geometry{
+    top    = 3cm,
+    bottom = 3cm,
+    left   = 3cm,
+    right  = 2cm
+}
+
+% -----------------------------------------------------------------------------
+% Git version stamp
+%
+% \input loads the stamp configuration: footer, dirty-tree detection,
+% warning banner command, and all required packages (tikz, gitinfo2, ...).
+%
+% Path is relative to this file. Adjust if your project layout differs.
+% -----------------------------------------------------------------------------
+\input{gitstamp-preamble}
+
+
+% -----------------------------------------------------------------------------
+% Document metadata
+% -----------------------------------------------------------------------------
+\title{Exemplo de Documento com Controle de Versão Git}
+\author{Seu Nome}
+\date{\today}
+
+
+% =============================================================================
+\begin{document}
+% =============================================================================
+
+% Activate the dirty-tree warning banner.
+% When the working tree is clean this command produces no output.
+% When there are uncommitted changes a prominent red banner appears
+% at the bottom of every page.
+\watermarkwarning
+
+\maketitle
+\tableofcontents
+\newpage
+
+
+% -----------------------------------------------------------------------------
+\section{Introdução}
+% -----------------------------------------------------------------------------
+
+Este documento é um exemplo mínimo funcional do sistema
+\textbf{latex-git-stamp}. Ele demonstra as duas funcionalidades principais:
+
+\begin{itemize}
+    \item \textbf{Rodapé de versão} — visível em todas as páginas, exibe
+          branch, hash abreviado, tag (quando existir) e data do último commit.
+    \item \textbf{Aviso de working tree suja} — um banner vermelho aparece
+          em todas as páginas quando o documento é compilado com modificações
+          não consolidadas no Git.
+\end{itemize}
+
+Observe o rodapé desta página para ver os metadados do seu repositório atual.
+Se você tiver arquivos modificados sem commit, o banner vermelho estará visível
+na parte da primeira página.
+
+\lipsum[1]
+
+
+% -----------------------------------------------------------------------------
+\section{Como Funciona}
+% -----------------------------------------------------------------------------
+
+O sistema opera em duas etapas complementares:
+
+\subsection{Injeção de Metadados (build script)}
+
+O script de compilação (\texttt{build-tex.ps1} no Windows,
+\texttt{build-tex.sh} no Linux/macOS) extrai os metadados do Git de forma
+atômica — campo a campo — e os grava em
+\texttt{.git/gitHeadInfo.gin} antes de chamar o \texttt{latexmk}.
+Essa abordagem é mais robusta que hooks Git, pois funciona em clones frescos
+e em ambientes de CI/CD sem configuração adicional.
+
+\subsection{Renderização (preâmbulo LaTeX)}
+
+O arquivo \texttt{gitstamp-preamble.tex} carrega o pacote \texttt{gitinfo2},
+que lê o \texttt{.gin} gerado acima e disponibiliza as macros
+(\verb|\gitBranch|, \verb|\gitAbbrevHash|, \verb|\gitAuthorDate|, etc.).
+O estado da \textit{working tree} é verificado em tempo de compilação via
+\verb|\write18|, permitindo o aviso condicional.
+
+\lipsum[2-3]
+
+
+% -----------------------------------------------------------------------------
+\section{Personalização}
+% -----------------------------------------------------------------------------
+
+Todas as opções de personalização estão documentadas diretamente no arquivo
+\texttt{latex/gitstamp-preamble.tex}, nas seções marcadas como
+\textbf{[A] Cor}, \textbf{[B] Texto}, \textbf{[C] Posição} e
+\textbf{[D] Campos do rodapé}.
+
+Para detalhes adicionais, consulte \texttt{docs/personalizacao.md} no
+repositório.
+
+\lipsum[4]
+
+
+% -----------------------------------------------------------------------------
+\section{Conclusão}
+% -----------------------------------------------------------------------------
+
+\lipsum[5]
+
+Uma vez que todas as alterações estejam consolidadas em um commit, recompile
+o documento — o aviso desaparecerá automaticamente e o rodapé refletirá o
+hash e a data do commit mais recente.
+
+% =============================================================================
+\end{document}
+% =============================================================================

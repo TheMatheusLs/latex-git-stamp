@@ -117,17 +117,35 @@ function build-tex {
 
     # -------------------------------------------------------------------------
     # 3. Compilation
-    #
-    # Flags used:
-    #   -pdf              — produce PDF output via pdflatex
-    #   -shell-escape     — required for \write18 (git status call inside LaTeX)
-    #   -interaction=nonstopmode  — do not pause on errors; log them instead
-    #   -halt-on-error    — exit with non-zero code on the first error
     # -------------------------------------------------------------------------
 
     Write-Host "⚙️  Compiling $File..." -ForegroundColor Cyan
 
-    latexmk -pdf -shell-escape -interaction=nonstopmode -halt-on-error $File
+    # Change to the .tex file's directory so that relative \input{} paths
+    # inside the document resolve correctly regardless of where build-tex
+    # was invoked from.
+    $texDir  = Split-Path -Parent (Resolve-Path $File)
+    $texFile = Split-Path -Leaf $File
+
+    Push-Location $texDir
+    latexmk -pdf -shell-escape -interaction=nonstopmode -halt-on-error $texFile
+    $buildResult = $LASTEXITCODE
+    Pop-Location
+
+    # -------------------------------------------------------------------------
+    # 4. Post-build cleanup
+    # -------------------------------------------------------------------------
+
+    if ($buildResult -eq 0) {
+        Write-Host "🧹 Cleaning auxiliary files..." -ForegroundColor Yellow
+        Push-Location $texDir
+        latexmk -c $texFile | Out-Null
+        Pop-Location
+        Write-Host "✅ Build complete." -ForegroundColor Green
+    }
+    else {
+        Write-Error "LaTeX compilation failed. Review the log file for details."
+    }
 
     # -------------------------------------------------------------------------
     # 4. Post-build cleanup
