@@ -1,0 +1,180 @@
+% =============================================================================
+% gitstamp-preamble.tex
+% Git version stamp for LaTeX documents
+%
+% USAGE
+%   Copy this file to your project directory and add to your preamble:
+%       \input{gitstamp-preamble.tex}
+%
+%   Then add the following immediately after \begin{document}:
+%       \watermarkwarning
+%
+% REQUIREMENTS
+%   LaTeX packages : tikz, xstring, xcolor, gitinfo2, datetime
+%   Build script   : build-tex.ps1 (Windows) or build-tex.sh (Linux/macOS)
+%   Compiler flag  : -shell-escape  (passed automatically by the build script)
+%
+% WHAT IT DOES
+%   1. Footer stamp  — every page shows: Branch @ hash  •  Tag  •  Date
+%   2. Dirty warning — a prominent red banner when uncommitted changes exist
+%
+% CUSTOMISATION
+%   See the clearly marked sections below:
+%     [A] Warning banner colour
+%     [B] Warning banner text
+%     [C] Warning banner position
+%     [D] Footer stamp fields
+% =============================================================================
+
+
+% -----------------------------------------------------------------------------
+% Dependencies
+% -----------------------------------------------------------------------------
+
+% TikZ — used to draw the warning banner overlay
+\usepackage{tikz}
+\usetikzlibrary{
+    shapes, arrows, positioning, calc,
+    arrows.meta, shapes.geometric,
+    fit, backgrounds, decorations.pathmorphing
+}
+
+% xstring — required for string comparison in the footer stamp
+% (used to suppress the tag field when it equals the hash or is a HEAD ref)
+\usepackage{xstring}
+
+
+% -----------------------------------------------------------------------------
+% [A] Warning banner colour
+%
+% Change the hex value to alter the colour of the banner border, background
+% tint, and bold text.
+%
+% Examples:
+%   {HTML}{C1121F}   deep red      (default)
+%   {HTML}{E65100}   burnt orange
+%   {HTML}{1565C0}   dark blue
+%   {HTML}{2E7D32}   dark green
+% -----------------------------------------------------------------------------
+
+\definecolor{BadgerColor}{HTML}{C1121F}
+
+
+% -----------------------------------------------------------------------------
+% Dirty-tree detection
+%
+% \write18 runs "git status --porcelain" and writes the output to a temporary
+% file. An empty file means the working tree is clean; any content means there
+% are uncommitted changes.
+%
+% Requires: -shell-escape compiler flag.
+% The temporary file gitstatus.tmp should be listed in .gitignore.
+% -----------------------------------------------------------------------------
+
+\newif\ifgitdirty
+
+% Step 1 — run git status and capture output
+\immediate\write18{git status --porcelain > gitstatus.tmp}
+
+% Step 2 — inspect the temporary file
+\newread\gitstatusfile
+\openin\gitstatusfile=gitstatus.tmp
+\read\gitstatusfile to \gitline
+
+\ifeof\gitstatusfile
+    \gitdirtyfalse  % Empty file: working tree is clean
+\else
+    \gitdirtytrue   % File has content: uncommitted changes present
+\fi
+\closein\gitstatusfile
+
+% Step 3 — load commit metadata written by the build script
+% The [mark] option activates the footer stamp.
+% The [grumpy] option makes gitinfo2 raise an error instead of silently
+% continuing when gitHeadInfo.gin is missing — useful for catching setup issues.
+\usepackage[mark,grumpy]{gitinfo2}
+
+
+% -----------------------------------------------------------------------------
+% [D] Footer stamp fields
+%
+% \gitMark is the macro gitinfo2 places in the document footer.
+% Edit the lines below to add, remove, or reorder the displayed fields.
+%
+% Available macros (populated by the build script):
+%   \gitBranch       — current branch name
+%   \gitAbbrevHash   — short commit hash  (e.g. a3f2c1b)
+%   \gitAuthorDate   — author date, short format  (e.g. 2026-05-05)
+%   \gitAuthorIsoDate — author date, ISO 8601
+%   \gitAuthorName   — commit author name
+%   \gitRel          — tag name, or the hash when no tag is present
+% -----------------------------------------------------------------------------
+
+\renewcommand{\gitMark}{%
+    Branch: \textbf{\gitBranch} @ \gitAbbrevHash{}~%
+    %
+    % Show [DIRTY] in red when there are uncommitted changes
+    \ifgitdirty\textcolor{red}{\textbf{[DIRTY]}}~\fi
+    %
+    % Show the tag only when it is a real tag — skip when gitRel equals the
+    % hash (no tag) or contains "(HEAD" (detached HEAD / branch pointer)
+    \expandarg
+    \IfStrEq{\gitRel}{\gitAbbrevHash}{}{%
+        \textbullet{}~Tag: \textbf{\gitRel}~%
+    }%
+    \noexpandarg
+    %
+    \textbullet{}~Date: \gitAuthorDate
+}
+
+
+% -----------------------------------------------------------------------------
+% [B] Warning banner text
+% [C] Warning banner position
+%
+% \watermarkwarning draws a full-width banner at the bottom of each page
+% when \gitdirtytrue is set. Place \watermarkwarning immediately after
+% \begin{document} to activate it.
+%
+% Position options (adjust yshift):
+%   yshift=1.5cm   above the bottom margin  (default)
+%   yshift=3.0cm   higher — useful with thick footers
+%   yshift=0.5cm   close to the page edge
+%
+% Width option (adjust minimum width):
+%   0.8\paperwidth   80% of page width  (default)
+%   \paperwidth      full page width
+%   0.6\paperwidth   narrower banner
+% -----------------------------------------------------------------------------
+
+\newcommand{\watermarkwarning}{%
+    \ifgitdirty
+    \begin{tikzpicture}[remember picture, overlay]
+        \node[
+            anchor        = south,
+            % [A] Banner colours — derived from BadgerColor defined above
+            fill          = BadgerColor!10,
+            draw          = BadgerColor,
+            line width    = 1pt,
+            text          = black,
+            % Typography
+            font          = \sffamily\footnotesize,
+            % [C] Dimensions and position
+            minimum width = 0.8\paperwidth,
+            inner ysep    = 8pt,
+            align         = center,
+            rounded corners = 4pt,
+            yshift        = 1.5cm,
+        ] at (current page.south) {
+            % [B] Banner text — edit the three lines below
+            \textbf{\textcolor{BadgerColor}{[ ATENÇÃO: WORKING TREE SUJA ]}} \\
+            Este documento contém modificações não consolidadas no Git. \\
+            Os textos e resultados aqui presentes divergem do último \textit{commit} salvo.
+        };
+    \end{tikzpicture}%
+    \fi
+}
+
+% =============================================================================
+% End of gitstamp-preamble.tex
+% =============================================================================
